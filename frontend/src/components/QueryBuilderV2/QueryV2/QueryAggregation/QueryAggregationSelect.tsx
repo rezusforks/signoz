@@ -1,6 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies */
 /* eslint-disable sonarjs/cognitive-complexity */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
 	autocompletion,
 	closeCompletion,
@@ -25,6 +25,7 @@ import CodeMirror, {
 import { Button, Popover, Tooltip } from 'antd';
 import { TelemetrytypesFieldDataTypeDTO } from 'api/generated/services/sigNoz.schemas';
 import { tracesAggregateOperatorOptions } from 'constants/queryBuilderOperators';
+import { useBuilderQueryType } from 'hooks/queryBuilder/useBuilderQueryType';
 import { useFieldKeysSuggestion } from 'hooks/querySuggestions/useFieldKeysSuggestion';
 import { useIsDarkMode } from 'hooks/useDarkMode';
 import { Info, TriangleAlert } from '@signozhq/icons';
@@ -35,6 +36,7 @@ import {
 } from 'types/common/queryBuilder';
 
 import { useQueryBuilderV2Context } from '../../QueryBuilderV2Context';
+import { useEditorDraft } from '../useEditorDraft';
 
 import './QueryAggregation.styles.scss';
 
@@ -174,20 +176,17 @@ function QueryAggregationSelect({
 		[],
 	);
 
-	const [input, setInput] = useState(
-		formatAggregations(queryData?.aggregations),
-	);
-
-	useEffect(() => {
-		setInput(formatAggregations(queryData?.aggregations));
-	}, [queryData?.aggregations, formatAggregations]);
+	const {
+		draft: input,
+		editorRef,
+		editorProps,
+	} = useEditorDraft(formatAggregations(queryData?.aggregations), onChange);
 
 	const [cursorPos, setCursorPos] = useState(0);
 	const [functionArgPairs, setFunctionArgPairs] = useState<
 		{ func: string; arg: string }[]
 	>([]);
 	const [validationError, setValidationError] = useState<string | null>(null);
-	const editorRef = useRef<EditorView | null>(null);
 	const [isFocused, setIsFocused] = useState(false);
 
 	// Get valid function names (lowercase)
@@ -203,7 +202,7 @@ function QueryAggregationSelect({
 				startCompletion(editorRef.current);
 			}
 		});
-	}, []);
+	}, [editorRef]);
 
 	// Update cursor position on every editor update
 	const handleUpdate = (update: { view: EditorView }): void => {
@@ -321,6 +320,7 @@ function QueryAggregationSelect({
 		functionContextForFetch &&
 		OPERATORS_WITHOUT_DATA_TYPE.includes(functionContextForFetch)
 	);
+	const builderQueryType = useBuilderQueryType(queryData);
 	const { data: fieldKeys, isLoading: isLoadingFields } = useFieldKeysSuggestion(
 		{
 			signal: DATA_SOURCE_TO_SIGNAL[queryData.dataSource],
@@ -329,7 +329,7 @@ function QueryAggregationSelect({
 				? TelemetrytypesFieldDataTypeDTO.number
 				: undefined,
 		},
-		queryData.builderQueryType,
+		builderQueryType,
 		{
 			enabled:
 				!!functionContextForFetch &&
@@ -599,11 +599,7 @@ function QueryAggregationSelect({
 	return (
 		<div className="query-aggregation-select-container">
 			<CodeMirror
-				value={input}
-				onChange={(value): void => {
-					setInput(value);
-					onChange?.(value);
-				}}
+				{...editorProps}
 				data-testid="query-aggregation-editor"
 				className={`query-aggregation-select-editor ${
 					validationError ? 'error' : ''
@@ -635,9 +631,6 @@ function QueryAggregationSelect({
 					completionKeymap: true,
 				}}
 				onUpdate={handleUpdate}
-				onCreateEditor={(view: EditorView): void => {
-					editorRef.current = view;
-				}}
 				onFocus={(): void => {
 					setIsFocused(true);
 					safeStartCompletion();
