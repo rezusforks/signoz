@@ -1,6 +1,9 @@
 // ===================== Base Types =====================
 
-import { Querybuildertypesv5BucketOptionsDTO } from 'api/generated/services/sigNoz.schemas';
+import {
+	MetrictypesComparisonSpaceAggregationParamDTO,
+	Querybuildertypesv5BucketOptionsDTO,
+} from 'api/generated/services/sigNoz.schemas';
 import { ReduceOperators } from 'types/common/queryBuilder';
 
 import { Warning } from '..';
@@ -35,14 +38,6 @@ export type OrderDirection = 'asc' | 'desc';
 export type JoinType = 'inner' | 'left' | 'right' | 'full' | 'cross';
 
 export type SignalType = 'traces' | 'logs' | 'metrics';
-
-export type DataType = 'string' | 'number' | 'boolean' | 'array';
-
-export type FieldType =
-	| 'resource'
-	| 'attribute'
-	| 'instrumentation_library'
-	| 'span';
 
 export type FieldContext =
 	| 'metric'
@@ -89,14 +84,6 @@ export type FunctionName =
 	| 'anomaly';
 
 export type Temporality = 'cumulative' | 'delta' | '';
-
-export type MetricType =
-	| 'gauge'
-	| 'sum'
-	| 'histogram'
-	| 'summary'
-	| 'exponential_histogram'
-	| '';
 
 export type TimeAggregation =
 	| 'latest'
@@ -201,6 +188,7 @@ export interface MetricAggregation {
 	timeAggregation: TimeAggregation;
 	spaceAggregation: SpaceAggregation;
 	reduceTo?: ReduceOperators;
+	comparisonSpaceAggregationParam?: MetrictypesComparisonSpaceAggregationParamDTO;
 }
 
 export interface SecondaryAggregation {
@@ -246,6 +234,12 @@ export interface LogBuilderQuery extends BaseBuilderQuery {
 	aggregations?: LogAggregation[];
 }
 
+export interface AuditBuilderQuery extends BaseBuilderQuery {
+	signal: 'logs';
+	source: 'audit';
+	aggregations?: LogAggregation[];
+}
+
 export interface MetricBuilderQuery extends BaseBuilderQuery {
 	signal: 'metrics';
 	aggregations?: MetricAggregation[];
@@ -260,6 +254,7 @@ export interface MeterBuilderQuery extends BaseBuilderQuery {
 export type BuilderQuery =
 	| TraceBuilderQuery
 	| LogBuilderQuery
+	| AuditBuilderQuery
 	| MetricBuilderQuery
 	| MeterBuilderQuery;
 
