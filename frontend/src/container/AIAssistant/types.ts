@@ -62,6 +62,7 @@ export interface ToolCallBlock {
 	 * the UI prefers it over a derived label built from `toolName`.
 	 */
 	displayText?: string | null;
+	iconKey?: string | null;
 }
 
 export type MessageBlock = TextBlock | ThinkingBlock | ToolCallBlock;
@@ -152,6 +153,7 @@ export interface StreamingToolCall {
 	 * the UI prefers it over a derived label built from `toolName`.
 	 */
 	displayText?: string | null;
+	iconKey?: string | null;
 }
 
 /**
