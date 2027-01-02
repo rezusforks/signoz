@@ -2,7 +2,6 @@ package jsonschema
 
 import (
 	"encoding/json"
-	"encoding/json/jsontext"
 	"io"
 	"strings"
 	"testing"
@@ -52,7 +51,9 @@ func TestUnmarshal_Errors(t *testing.T) {
 		{name: "CustomValid", body: `{"a":9}`, opts: nil, obj: new(s), code: errors.CodeInvalidInput, message: "a must be greater than 10", a: []string{}},
 		{name: "CustomInvalidJSON", body: `{"a:9}`, opts: nil, obj: new(s), code: ErrCodeInvalidRequestBody, message: ErrMessageInvalidJSON, a: []string{io.ErrUnexpectedEOF.Error()}},
 		{name: "CustomMismatchedType", body: `{"a":"b"}`, opts: nil, obj: new(s), code: ErrCodeInvalidRequestField, message: ErrMessageInvalidField, a: []string{`value of type 'string' was received for field 'a', try sending 'int' instead?`}},
-		{name: "CustomNestedMismatchedType", body: `{"s":{"a":"b"}}`, opts: nil, obj: new(n), code: ErrCodeInvalidRequestField, message: ErrMessageInvalidField, a: []string{`value of type 'string' was received for field 'a', try sending 'int' instead?`}},
+		// Go 1.25.7's encoding/json prefixes a nested custom UnmarshalJSON error with the
+		// outer field path (Go 1.27 keeps the inner one); the fork pins Go 1.25.7.
+		{name: "CustomNestedMismatchedType", body: `{"s":{"a":"b"}}`, opts: nil, obj: new(n), code: ErrCodeInvalidRequestField, message: ErrMessageInvalidField, a: []string{`value of type 'string' was received for field 's.a', try sending 'int' instead?`}},
 	}
 
 	for _, testCase := range testCases {
@@ -151,7 +152,7 @@ type inherited struct {
 	A int `json:"a"`
 }
 
-func (req *inherited) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+func (req *inherited) UnmarshalJSONFrom(decoder *Decoder) error {
 	type Alias inherited
 
 	var temp Alias
@@ -167,11 +168,15 @@ func (req *inherited) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	return nil
 }
 
+func (req *inherited) UnmarshalJSON(data []byte) error {
+	return UnmarshalJSONFromV1(data, req)
+}
+
 type strictInherited struct {
 	Name string `json:"name"`
 }
 
-func (req *strictInherited) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
+func (req *strictInherited) UnmarshalJSONFrom(decoder *Decoder) error {
 	type Alias strictInherited
 
 	var temp Alias
@@ -181,6 +186,10 @@ func (req *strictInherited) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 
 	*req = strictInherited(temp)
 	return nil
+}
+
+func (req *strictInherited) UnmarshalJSON(data []byte) error {
+	return UnmarshalJSONFromV1(data, req)
 }
 
 type legacy struct {
