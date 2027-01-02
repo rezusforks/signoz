@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/SigNoz/signoz/pkg/errors"
+	"github.com/SigNoz/signoz/pkg/jsonschema"
 	"github.com/SigNoz/signoz/pkg/types"
 	"github.com/SigNoz/signoz/pkg/types/authtypes"
 	"github.com/SigNoz/signoz/pkg/valuer"
@@ -215,11 +216,11 @@ func (serviceAccount *ServiceAccountWithRoles) RoleNames() []string {
 	return names
 }
 
-func (serviceAccountRole *PostableServiceAccountRole) UnmarshalJSON(data []byte) error {
+func (serviceAccountRole *PostableServiceAccountRole) UnmarshalJSONFrom(decoder *jsonschema.Decoder) error {
 	type Alias PostableServiceAccountRole
 
 	var temp Alias
-	if err := json.Unmarshal(data, &temp); err != nil {
+	if err := jsonschema.UnmarshalFrom(decoder, &temp); err != nil {
 		return err
 	}
 
@@ -233,6 +234,13 @@ func (serviceAccountRole *PostableServiceAccountRole) UnmarshalJSON(data []byte)
 
 	*serviceAccountRole = PostableServiceAccountRole(temp)
 	return nil
+}
+
+// UnmarshalJSON dispatches the v1 encoding/json path to UnmarshalJSONFrom so
+// that the type keeps validating itself under either caller (Go 1.27's
+// encoding/json calls UnmarshalJSONFrom directly; the fork pins Go 1.25.7).
+func (serviceAccountRole *PostableServiceAccountRole) UnmarshalJSON(data []byte) error {
+	return jsonschema.UnmarshalJSONFromV1(data, serviceAccountRole)
 }
 
 func (serviceAccount *PostableServiceAccount) UnmarshalJSON(data []byte) error {
